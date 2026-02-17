@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Axiom Token Alert</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0a0a0f;
+      --surface: #111118;
+      --border:  #1e1e2e;
+      --accent:  #52c5ff;
+      --green:   #2fe3ac;
+      --red:     #ef4444;
+      --yellow:  #f5c842;
+      --orange:  #f97316;
+      --text:    #e2e2f0;
+      --muted:   #5a5a7a;
+      --mono:    'JetBrains Mono', monospace;
+      --sans:    'Space Grotesk', sans-serif;
+    }
+
+    html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; overflow-x: hidden; }
+
+    .layout { display: flex; flex-direction: column; height: 100%; }
+
+    /* Header */
+    .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 18px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .logo { width: 30px; height: 30px; background: linear-gradient(135deg, var(--accent), var(--green)); border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+    .header-text h1 { font-size: 13px; font-weight: 600; }
+    .header-text p  { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .status-badge { margin-left: auto; display: flex; align-items: center; gap: 5px; font-size: 10px; font-family: var(--mono); color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 3px 9px; white-space: nowrap; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background 0.3s, box-shadow 0.3s; }
+    .status-dot.active { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.error  { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+    /* Body */
+    .body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .body::-webkit-scrollbar { width: 3px; }
+    .body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* Section labels */
+    .section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+    /* Toggle row */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px; }
+    .toggle-label { font-size: 13px; font-weight: 500; }
+    .toggle-sub   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .toggle { position: relative; width: 38px; height: 21px; cursor: pointer; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .slider { position: absolute; inset: 0; background: var(--border); border-radius: 21px; transition: background 0.2s; }
+    .slider:before { content: ''; position: absolute; width: 15px; height: 15px; left: 3px; top: 3px; background: white; border-radius: 50%; transition: transform 0.2s; }
+    .toggle input:checked + .slider { background: var(--green); }
+    .toggle input:checked + .slider:before { transform: translateX(17px); }
+
+    /* Fields */
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+    .input-wrap { position: relative; display: flex; align-items: center; }
+    .field input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-family: var(--mono); font-size: 11.5px; padding: 9px 34px 9px 11px; outline: none; transition: border-color 0.15s; }
+    .field input::placeholder { color: var(--muted); }
+    .field input:focus { border-color: var(--accent); }
+    .eye-btn { position: absolute; right: 9px; background: none; border: none; cursor: pointer; color: var(--muted); font-size: 13px; padding: 0; line-height: 1; transition: color 0.15s; }
+    .eye-btn:hover { color: var(--accent); }
+
+    /* Buttons */
+    .btn-row { display: flex; gap: 8px; }
+    .btn { flex: 1; padding: 9px 0; border-radius: 7px; font-family: var(--sans); font-size: 12px; font-weight: 600; cursor: pointer; border: none; transition: opacity 0.15s, transform 0.1s; }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+    .btn-primary   { background: var(--accent); color: #060610; }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger    { background: var(--surface); color: var(--red); border: 1px solid var(--red); }
+    .btn-primary:hover:not(:disabled)   { opacity: 0.85; }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-danger:hover:not(:disabled)    { background: var(--red); color: white; }
+
+    /* Status messages */
+    .status-msg { font-size: 11px; font-family: var(--mono); text-align: center; min-height: 16px; opacity: 0; transition: opacity 0.25s; }
+    .status-msg.ok  { opacity: 1; color: var(--green); }
+    .status-msg.err { opacity: 1; color: var(--red); }
+    .status-msg.warn { opacity: 1; color: var(--yellow); }
+
+    hr { border: none; border-top: 1px solid var(--border); }
+
+    /* ── Trading section ── */
+
+    /* Mode selector */
+    .mode-selector { display: flex; gap: 6px; }
+    .mode-btn {
+      flex: 1; padding: 8px 4px; border-radius: 7px;
+      font-family: var(--sans); font-size: 11px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted);
+      transition: all 0.15s; text-align: center;
+    }
+    .mode-btn:hover { border-color: var(--accent); color: var(--text); }
+    .mode-btn.active-off    { border-color: var(--muted); color: var(--text); background: #1a1a22; }
+    .mode-btn.active-shadow { border-color: var(--accent); color: var(--accent); background: rgba(82,197,255,0.08); }
+    .mode-btn.active-live   { border-color: var(--orange); color: var(--orange); background: rgba(249,115,22,0.08); }
+
+    /* Positions panel */
+    .positions-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+    .positions-header { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+    .positions-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+    .positions-refresh { font-size: 10px; color: var(--muted); font-family: var(--mono); cursor: pointer; background: none; border: none; color: var(--muted); padding: 0; }
+    .positions-refresh:hover { color: var(--accent); }
+    .positions-list { padding: 6px 0; min-height: 40px; }
+    .position-row { display: flex; align-items: center; padding: 7px 12px; gap: 8px; font-size: 11px; border-bottom: 1px solid var(--border); }
+    .position-row:last-child { border-bottom: none; }
+    .pos-symbol { font-weight: 600; font-family: var(--mono); min-width: 60px; }
+    .pos-mode   { font-size: 9px; padding: 2px 5px; border-radius: 4px; font-weight: 600; }
+    .pos-mode.shadow { background: rgba(82,197,255,0.15); color: var(--accent); }
+    .pos-mode.live   { background: rgba(249,115,22,0.15); color: var(--orange); }
+    .pos-pnl  { margin-left: auto; font-family: var(--mono); font-size: 11px; }
+    .pos-pnl.positive { color: var(--green); }
+    .pos-pnl.negative { color: var(--red); }
+    .pos-age  { color: var(--muted); font-size: 10px; font-family: var(--mono); }
+    .positions-empty { padding: 14px 12px; color: var(--muted); font-size: 11px; text-align: center; }
+    .positions-offline { padding: 10px 12px; color: var(--red); font-size: 11px; text-align: center; font-family: var(--mono); }
+
+    /* Help card */
+    .help-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 13px; }
+    .help-card .help-title { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 9px; }
+    .help-steps { display: flex; flex-direction: column; gap: 7px; }
+    .help-step { display: flex; gap: 9px; align-items: flex-start; }
+    .step-num { width: 17px; height: 17px; border-radius: 50%; background: var(--border); color: var(--muted); font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .help-step p { font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .help-step a { color: var(--accent); text-decoration: none; }
+    .help-step a:hover { text-decoration: underline; }
+
+    /* Footer */
+    .footer { padding: 10px 18px; border-top: 1px solid var(--border); font-size: 10px; color: var(--muted); font-family: var(--mono); text-align: center; flex-shrink: 0; }
+
+    /* ── Mode toggle buttons ── */
+    .mode-row {
+      display: flex;
+      gap: 6px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 8px 0;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .mode-btn:hover { border-color: var(--accent); color: var(--text); }
+    .mode-btn.active-off    { border-color: var(--muted); color: var(--text); background: #1a1a2a; }
+    .mode-btn.active-shadow { border-color: var(--yellow); color: var(--yellow); background: #1a1a0a; }
+    .mode-btn.active-live   { border-color: var(--green);  color: var(--green);  background: #0a1a10; }
+
+    /* ── Positions table ── */
+    .positions-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .position-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+    .position-symbol { font-weight: 600; font-family: var(--mono); color: var(--text); }
+    .position-mode   { color: var(--muted); font-size: 10px; }
+    .position-pnl    { font-family: var(--mono); font-weight: 600; }
+    .position-pnl.pos { color: var(--green); }
+    .position-pnl.neg { color: var(--red); }
+    .position-age    { color: var(--muted); font-size: 10px; }
+    .positions-empty { font-size: 11px; color: var(--muted); text-align: center; padding: 10px 0; }
+    .positions-error { font-size: 11px; color: var(--red); text-align: center; padding: 6px 0; }
+
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <div class="header">
+    <div class="logo">🔔</div>
+    <div class="header-text">
+      <h1>Axiom Token Alert</h1>
+      <p>Telegram alerts + Jupiter trading</p>
+    </div>
+    <div class="status-badge">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusLabel">Not configured</span>
+    </div>
+  </div>
+
+  <div class="body">
+
+    <!-- ── Alerts section ── -->
+    <div class="section-label">Alerts</div>
+
+    <div class="toggle-row">
+      <div>
+        <div class="toggle-label">Alerts Enabled</div>
+        <div class="toggle-sub">Monitor new tokens on this page</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="alertsEnabled" checked />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="field">
+      <label>Bot Token</label>
+      <div class="input-wrap">
+        <input type="password" id="botToken" placeholder="123456789:AABBccddeeff..." autocomplete="off" spellcheck="false" />
+        <button class="eye-btn" id="toggleBotToken">👁</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Chat ID</label>
+      <div class="input-wrap">
+        <input type="text" id="chatId" placeholder="-100123456789  or  @yourchannel" autocomplete="off" spellcheck="false" />
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btnTestTelegram">Test</button>
+      <button class="btn btn-primary"   id="btnSaveAlerts">Save Alerts</button>
+    </div>
+
+    <div class="status-msg" id="alertsStatusMsg"></div>
+
+    <hr />
+
+    <!-- ── Trading section ── -->
+    <div class="section-label">Trading</div>
+
+    <div>
+      <div class="toggle-label" style="margin-bottom:8px;">Mode</div>
+      <div class="mode-selector">
+        <button class="mode-btn" id="modeOff"    data-mode="off">🔕 Off</button>
+        <button class="mode-btn" id="modeShadow" data-mode="shadow">👻 Shadow</button>
+        <button class="mode-btn" id="modeLive"   data-mode="live">⚡ Live</button>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px;" id="modeDescription">
+        Off — alerts only, no trades sent to server
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Server URL</label>
+      <div class="input-wrap">
+        <input type="text" id="traderServerUrl" placeholder="http://localhost:3001" autocomplete="off" spellcheck="false" style="padding-right: 11px;" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>API Secret</label>
+      <div class="input-wrap">
+        <input type="password" id="traderApiSecret" placeholder="your API_SECRET from .env" autocomplete="off" spellcheck="false" />
+        <button class="eye-btn" id="toggleApiSecret">👁</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btnTestServer">Ping</button>
+      <button class="btn btn-primary"   id="btnSaveTrading">Save Trading</button>
+    </div>
+
+    <div class="status-msg" id="tradingStatusMsg"></div>
+
+    <!-- Active positions -->
+    <div class="positions-panel" id="positionsPanel" style="display:none;">
+      <div class="positions-header">
+        <span class="positions-title">Open Positions</span>
+        <button class="positions-refresh" id="btnRefreshPositions">↺ refresh</button>
+      </div>
+      <div class="positions-list" id="positionsList">
+        <div class="positions-empty">No open positions</div>
+      </div>
+    </div>
+
+    <hr />
+
+    <!-- ── Memory section ── -->
+    <div class="section-label">Memory</div>
+
+    <div class="toggle-row" style="align-items:center;">
+      <div>
+        <div class="toggle-label">Seen Token Memory</div>
+        <div class="toggle-sub" id="memoryCount">Loading…</div>
+      </div>
+      <button class="btn btn-danger" id="btnClearMemory" style="flex:none;padding:5px 12px;font-size:11px;">Clear</button>
+    </div>
+
+    <div class="status-msg" id="memoryStatusMsg"></div>
+
+    <hr />
+
+    <!-- ── Setup help ── -->
+    <div class="help-card">
+      <div class="help-title">Quick Setup</div>
+      <div class="help-steps">
+        <div class="help-step">
+          <div class="step-num">1</div>
+          <p>Message <a href="https://t.me/BotFather" target="_blank">@BotFather</a> → send <code>/newbot</code> → copy the token</p>
+        </div>
+        <div class="help-step">
+          <div class="step-num">2</div>
+          <p>Message <a href="https://t.me/userinfobot" target="_blank">@userinfobot</a> to get your Chat ID</p>
+        </div>
+        <div class="help-step">
+          <div class="step-num">3</div>
+          <p>For trading: copy <code>.env.example</code> to <code>.env</code>, fill in your keys, then run <code>npm run dev</code></p>
+        </div>
+        <div class="help-step">
+          <div class="step-num">4</div>
+          <p>Set trading mode to Shadow first to test without spending real SOL</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">v1.2.0 · axiom.trade · Alerts + Jupiter Trading</div>
+
+</div>
+<script src="sidepanel.js"></script>
+</body>
+</html>
